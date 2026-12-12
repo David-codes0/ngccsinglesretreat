@@ -238,7 +238,6 @@ export function createApp({ store, gateway, secret, origin, whatsapp, demo = fal
   });
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Page not found.' }));
-  app.use('/assets', express.static(`${root}assets`, { maxAge: '1d' }));
   app.use('/fonts/dm', express.static(`${root}node_modules/@fontsource-variable/dm-sans/files`, { maxAge: '7d' }));
   app.use('/fonts/cg', express.static(`${root}node_modules/@fontsource/cormorant-garamond/files`, { maxAge: '7d' }));
   app.get('/portal', (req, res) => res.sendFile(`${root}public/portal.html`));

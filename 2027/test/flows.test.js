@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
+import { stat } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApp } from '../server/app.js';
@@ -181,11 +182,25 @@ test('checks current-format Paystack signatures against the raw body and a times
   assert.equal(provider.signed(Buffer.from('{"event":"ping"}'), headers, realtime), false);
 });
 
-test('serves the landing, portal, fonts, and recap without exposing server source', async t => {
+test('serves the landing, portal, and fonts without exposing server source', async t => {
   const { base } = await setup(t);
   for (const path of ['/', '/portal', '/fonts/dm/dm-sans-latin-wght-normal.woff2',
-    '/fonts/cg/cormorant-garamond-latin-600-italic.woff2', '/assets/2026%20recap/IMG-20260214-WA0031.jpg']) {
+    '/fonts/cg/cormorant-garamond-latin-600-italic.woff2']) {
     assert.equal((await fetch(`${base}${path}`)).status, 200, path);
   }
   assert.equal((await fetch(`${base}/server/app.js`)).status, 404);
+});
+
+test('every recap photo in the landing page is a public JPEG', async t => {
+  const { base } = await setup(t);
+  const html = await (await fetch(base)).text();
+  const photos = [...html.matchAll(/<img\b[^>]*\bsrc="(\/assets\/2026recap\/[^"]+)"/g)].map(([, src]) => src);
+  assert.equal(photos.length, 6);
+  await Promise.all(photos.map(async src => {
+    const file = await stat(new URL(`../public${src}`, import.meta.url));
+    assert.ok(file.isFile() && file.size > 0, `${src} is missing from the static deployment`);
+    const response = await fetch(`${base}${src}`, { method: 'HEAD' });
+    assert.equal(response.status, 200, src);
+    assert.equal(response.headers.get('content-type'), 'image/jpeg', src);
+  }));
 });
