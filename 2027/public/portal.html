@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en-NG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#25121e">
+  <title>Registration Portal — The Well</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/portal.css">
+  <script type="module" src="/portal.js"></script>
+</head>
+<body class="portal">
+  <div class="dark portal-header">
+    <header class="frame site-header">
+      <a href="/" class="brand" aria-label="The Well home"><svg aria-hidden="true"><use href="/icons.svg#well"/></svg><span>The Well <small>SINGLES RETREAT</small></span></a>
+      <a class="portal-back" href="/"><svg class="back-arrow" aria-hidden="true"><use href="/icons.svg#arrow"/></svg> Back to the retreat</a>
+    </header>
+  </div>
+  <main class="frame portal-layout">
+    <aside class="dark portal-aside">
+      <div class="eyebrow">THE WELL · IBADAN</div>
+      <p class="aside-title">The <em>Alignment.</em></p>
+      <p class="aside-intro">A two-day retreat for Christian singles.</p>
+      <img src="/alignment.svg" alt="" width="760" height="690">
+      <ul class="aside-details">
+        <li><svg aria-hidden="true"><use href="/icons.svg#calendar"/></svg><span>12–13 February 2027</span></li>
+        <li><svg aria-hidden="true"><use href="/icons.svg#pin"/></svg><span>Dominion City, Ibadan</span></li>
+        <li><svg aria-hidden="true"><use href="/icons.svg#spark"/></svg><span>₦25,000 · Shared room &amp; two meals</span></li>
+      </ul>
+    </aside>
+    <div class="portal-main">
+      <div class="eyebrow kicker">RETREAT PORTAL</div>
+      <p class="portal-note preview-note" id="demo-notice" hidden>Local preview — registrations and payments are simulated.</p>
+      <p id="portal-loading" role="status">Loading your portal…</p>
+      <noscript><p>JavaScript is required to register or sign in.</p></noscript>
+      <p class="portal-note error-note" id="portal-error" role="alert" hidden></p>
+      <p class="portal-note" id="portal-notice" role="status" hidden></p>
+      <div class="inline-actions" id="signed-in-email" hidden><span id="signed-in-address"></span><button type="button" class="quiet" id="onboarding-logout">Sign out</button></div>
+      <section id="guest" hidden>
+        <div class="portal-tabs">
+          <a data-view="register" href="/portal">Register</a><a data-view="login" href="/portal?view=login">Sign in</a>
+        </div>
+        <div id="register-pane" hidden>
+          <h1>Register for the retreat</h1>
+          <p>Tell us a little about yourself to get started.</p>
+          <form id="register-form">
+            <label>Full name<input name="name" autocomplete="name" required minlength="2" maxlength="100" placeholder="Enter your full name"></label>
+            <div class="form-grid">
+              <label>Sex<select name="sex" required><option value="">Select an option</option><option>Male</option><option>Female</option></select></label>
+              <label>Are you in a relationship?<select name="relationship" required><option value="">Select an option</option><option>Yes</option><option>No</option></select></label>
+            </div>
+            <label id="registration-email">Email address<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></label>
+            <label>WhatsApp number<input name="whatsapp" type="tel" autocomplete="tel" required maxlength="30" placeholder="+234 …"></label>
+            <label>Are you an NGCC member?<select name="membership" required><option value="">Select an option</option><option>Yes (NGCC Eruwa)</option><option>Yes (NGCC Ibadan)</option><option>No</option></select></label>
+            <button type="submit" class="button solid">Save registration <svg aria-hidden="true"><use href="/icons.svg#arrow"/></svg></button>
+            <small>Use the same email address to return to your payment portal.</small>
+          </form>
+        </div>
+        <div id="login-pane" hidden>
+          <h1>Welcome back</h1>
+          <p>Enter the email address you used to register to open your payment portal.</p>
+          <form id="login-form">
+            <label>Email address<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></label>
+            <button type="submit" class="button solid">Sign in <svg aria-hidden="true"><use href="/icons.svg#arrow"/></svg></button>
+          </form>
+        </div>
+      </section>
+      <section id="dashboard" hidden>
+        <div class="account-row"><div><h1>Your registration</h1><p id="account-email"></p></div><button type="button" class="quiet" data-logout>Sign out</button></div>
+        <div class="balance-card">
+          <div class="balance-row"><div><small>AMOUNT PAID</small><strong id="paid"></strong></div><div><small>BALANCE DUE</small><strong id="balance"></strong></div></div>
+          <progress id="payment-progress" value="0" aria-label="Payment progress"></progress>
+        </div>
+        <div id="confirmed" class="confirm-card" hidden>
+          <h2>You’re coming to The Well.</h2><p>Your full payment is confirmed. Join the retreat WhatsApp group for updates.</p>
+          <a id="group-link" class="button solid" rel="noopener noreferrer">Join the WhatsApp group <svg aria-hidden="true"><use href="/icons.svg#diagonal"/></svg></a>
+        </div>
+        <div id="payment-box" hidden>
+          <h2>Retreat payment</h2>
+          <p id="payment-copy"></p>
+          <form id="payment-form">
+            <fieldset id="payment-options">
+              <legend>Choose a payment option</legend>
+              <label class="pay-choice"><input type="radio" name="mode" value="full" checked><span><strong>Pay in full</strong><small>One payment of ₦25,000</small></span></label>
+              <label class="pay-choice"><input type="radio" name="mode" value="installments"><span><strong>Pay in three installments</strong><small id="installment-breakdown"></small></span></label>
+            </fieldset>
+            <button type="submit" class="button solid"><span id="pay-label">Continue to payment</span> <svg aria-hidden="true"><use href="/icons.svg#arrow"/></svg></button>
+          </form>
+          <button type="button" class="quiet" id="check-payment" hidden>Check payment status</button>
+        </div>
+        <div class="payment-history" id="history" hidden><h2>Payment confirmations</h2><ul id="payment-records"></ul></div>
+      </section>
+      <section id="demo-checkout" hidden>
+        <h1>Demo checkout</h1>
+        <p>This simulates a successful payment. You won’t be charged.</p>
+        <button type="button" class="button solid" id="finish-demo">Simulate payment</button>
+        <a class="text-link" href="/portal">Return to dashboard</a>
+      </section>
+      <section id="demo-group" hidden>
+        <h1>WhatsApp access unlocked</h1>
+        <p>In the live portal this opens the organisers’ WhatsApp group invitation.</p>
+        <a class="text-link" href="/portal">Return to dashboard</a>
+      </section>
+      <p class="portal-support">Need help? <a href="tel:+2348173425402">+234 817 342 5402</a> <span>·</span> <a href="mailto:ngccmedia1@gmail.com">ngccmedia1@gmail.com</a></p>
+    </div>
+  </main>
+</body>
+</html>
