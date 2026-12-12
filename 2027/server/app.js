@@ -33,16 +33,16 @@ function totals(records) {
   return { paid, balance: Math.max(fee - paid, 0), current, mode: success[0]?.mode || current?.mode || null, count: success.length };
 }
 
-export function createApp({ store, gateway, secret, origin, whatsapp, demo = false, trustProxy = 0, clock = Date.now }) {
-  const app = express();
+export function createApp({ app = express(), store, gateway, secret, origin, whatsapp, demo = false, trustProxy = 0, clock = Date.now }) {
   const cookie = 'well_session';
   const limits = new Map();
   const available = Boolean(store && secret);
   const paymentEnabled = Boolean(gateway && whatsapp);
-  // Sheets makes no uniqueness guarantees. Keep reads/updates that choose a row
-  // or payment amount in one queue; deploy one application process.
+  // The live store coordinates writers across instances. Keep the same
+  // read/modify/write ordering in the local, in-memory preview.
   let queue = Promise.resolve();
-  function serial(fn) {
+  function mutate(fn) {
+    if (store?.withMutation) return store.withMutation(fn);
     const task = queue.then(fn);
     queue = task.catch(() => {});
     return task;
@@ -118,7 +118,7 @@ export function createApp({ store, gateway, secret, origin, whatsapp, demo = fal
     try { event = JSON.parse(req.body.toString('utf8')); } catch { return res.sendStatus(400); }
     const reference = event?.data?.reference;
     if (event?.event === 'charge.success' && typeof reference === 'string' && paymentRef.test(reference)) {
-      await serial(async () => {
+      await mutate(async () => {
         const record = await store.getPayment(reference);
         if (record && record.status !== 'success') {
           const checked = await reconcile(record);
@@ -169,7 +169,7 @@ export function createApp({ store, gateway, secret, origin, whatsapp, demo = fal
     limit(`registration:ip:${req.ip}`, 20, 15 * minutes);
     const email = session(req) ?? emailAddress(req.body?.email);
     if (!validEmail(email)) throw error(400, 'Enter a valid email address.');
-    await serial(() => {
+    await mutate(() => {
       const now = clock();
       if (now >= closesAt) throw error(409, 'Registration closed on 15 January 2027.');
       return store.saveRegistration(dataFor(req.body ?? {}, email, now));
@@ -186,7 +186,7 @@ export function createApp({ store, gateway, secret, origin, whatsapp, demo = fal
     limit(`checkout:${email}`, 10, 5 * minutes);
     if (!paymentEnabled) throw error(503, 'Online payment isn’t available yet.');
     const mode = req.body?.mode;
-    const result = await serial(async () => {
+    const result = await mutate(async () => {
       if (!await store.registration(email)) throw error(409, 'Complete your registration before paying.');
       const total = totals(await store.getPayments(email));
       let record = total.current;
@@ -223,7 +223,7 @@ export function createApp({ store, gateway, secret, origin, whatsapp, demo = fal
     if (!gateway || (reference !== undefined && (typeof reference !== 'string' || !paymentRef.test(reference)))) {
       throw error(400, 'Invalid payment reference.');
     }
-    const result = await serial(async () => {
+    const result = await mutate(async () => {
       let record;
       if (reference) record = await store.getPayment(reference);
       else {

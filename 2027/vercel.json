@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "express",
+  "outputDirectory": null,
+  "buildCommand": "npm run build",
+  "fluid": true,
+  "functions": {
+    "server.js": { "maxDuration": 45, "includeFiles": "public/portal.html" }
+  },
+  "rewrites": [
+    { "source": "/portal", "destination": "/portal.html" }
+  ]
+}

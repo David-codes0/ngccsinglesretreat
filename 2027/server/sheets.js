@@ -1,4 +1,5 @@
 import { GoogleAuth } from 'google-auth-library';
+import { sheetMutex } from './sheets-lock.js';
 
 const registrations = {
   title: 'Retreat 2027 - Registrations',
@@ -25,32 +26,41 @@ export function googleStore({ id, credentials, legacyGid = 0, auth = new GoogleA
     const response = await client.request({ url: `${base}${path}`, method, data, timeout: 8000, retry: false });
     return response.data;
   }
-  const values = async a1 => (await request(`/values/${encodeURIComponent(a1)}`)).values ?? [];
+  const values = async a1 => (await request(`/values/${encodeURIComponent(a1)}?valueRenderOption=UNFORMATTED_VALUE`)).values ?? [];
   const write = (a1, row) => request(`/values/${encodeURIComponent(a1)}?valueInputOption=RAW`, 'PUT', {
     values: [row],
   });
+  const metadata = () => request('?fields=sheets(properties(sheetId,title))');
+  const batch = requests => request(':batchUpdate', 'POST', { requests });
+  const withLock = sheetMutex({ batch, metadata, values });
+  const header = schema => `${sheetName(schema.title)}!A1:${lastColumn(schema)}1`;
 
-  async function setup() {
-    const data = await request('?fields=sheets(properties(sheetId,title))');
+  async function setup(locked = false) {
+    const data = await metadata();
     const sheets = data.sheets.map(sheet => sheet.properties);
     const schemas = [registrations, payments];
     legacyTitle = sheets.find(sheet => sheet.sheetId === legacyGid && !schemas.some(schema => sheet.title === schema.title))?.title;
-    const missing = schemas.filter(schema => !sheets.some(sheet => sheet.title === schema.title));
-    if (missing.length) {
-      await request(':batchUpdate', 'POST', {
-        requests: missing.map(({ title, columns }) => ({ addSheet: {
-          properties: { title, gridProperties: { rowCount: 5000, columnCount: columns.length, frozenRowCount: 1 } },
-        } })),
-      });
-    }
+    const missing = [], needsHeader = [];
     for (const schema of schemas) {
-      const a1 = `${sheetName(schema.title)}!A1:${lastColumn(schema)}1`;
-      const [current] = await values(a1);
-      if (!current) await write(a1, schema.columns);
+      if (!sheets.some(sheet => sheet.title === schema.title)) {
+        missing.push(schema);
+        needsHeader.push(schema);
+        continue;
+      }
+      const [current] = await values(header(schema));
+      if (!current) needsHeader.push(schema);
       else if (schema.columns.some((column, i) => normalized(current[i]) !== normalized(column))) {
         throw new Error(`Unexpected columns in ${schema.title}`);
       }
     }
+    if (!needsHeader.length) return;
+    if (!locked) return withLock(() => setup(true));
+    if (missing.length) {
+      await batch(missing.map(({ title, columns }) => ({ addSheet: {
+          properties: { title, gridProperties: { rowCount: 5000, columnCount: columns.length, frozenRowCount: 1 } },
+      } })));
+    }
+    for (const schema of needsHeader) await write(header(schema), schema.columns);
   }
 
   const ensure = () => ready ??= setup().catch(error => { ready = undefined; throw error; });
@@ -71,6 +81,7 @@ export function googleStore({ id, credentials, legacyGid = 0, auth = new GoogleA
   }
 
   return {
+    async withMutation(fn) { await ensure(); return withLock(fn); },
     async registration(email) {
       const { rowNumber, ...record } = (await rows(registrations)).find(item => normalized(item.email) === email) ?? {};
       return rowNumber ? record : null;

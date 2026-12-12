@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApp } from '../server/app.js';
+import { appOrigin, configuredApp } from '../server/configured-app.js';
 import { demoPaystack, paystack } from '../server/paystack.js';
 import { memoryStore } from '../server/sheets.js';
 import { closesAt, fee, installments } from '../public/event.js';
@@ -189,6 +190,27 @@ test('serves the landing, portal, and fonts without exposing server source', asy
     assert.equal((await fetch(`${base}${path}`)).status, 200, path);
   }
   assert.equal((await fetch(`${base}/server/app.js`)).status, 404);
+});
+
+test('Vercel production exposes the portal API without enabling demo data', async t => {
+  const env = {
+    NODE_ENV: 'production', VERCEL: '1', VERCEL_ENV: 'production',
+    VERCEL_URL: 'retreat-deployment.vercel.app', VERCEL_PROJECT_PRODUCTION_URL: 'retreat.vercel.app',
+  };
+  assert.equal(appOrigin(env), 'https://retreat.vercel.app');
+  assert.equal(appOrigin({ ...env, VERCEL_ENV: 'preview' }), 'https://retreat-deployment.vercel.app');
+  assert.equal(appOrigin({ ...env, APP_ORIGIN: 'https://retreat.example' }), 'https://retreat.example');
+  const server = configuredApp(env).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  assert.equal((await fetch(`${base}/portal?view=login`)).status, 200);
+  const response = await fetch(`${base}/api/state`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const state = await response.json();
+  assert.equal(state.demo, false);
+  assert.equal(state.available, false);
 });
 
 test('every recap photo in the landing page is a public JPEG', async t => {

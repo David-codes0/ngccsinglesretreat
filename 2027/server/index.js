@@ -1,44 +1,9 @@
-import { randomBytes } from 'node:crypto';
-import { createApp } from './app.js';
-import { googleStore, memoryStore } from './sheets.js';
-import { demoPaystack, paystack } from './paystack.js';
+import { appOrigin, configuredApp } from './configured-app.js';
 
 const env = process.env;
 const demo = process.argv.includes('--demo');
 const port = Number(env.PORT || 3000);
-const local = `http://localhost:${port}`;
-if (demo && env.NODE_ENV === 'production') throw new Error('Demo mode is local only.');
-const origin = new URL(demo ? local : env.APP_ORIGIN || local).origin;
-let store, gateway, whatsapp;
-const secret = demo ? randomBytes(32).toString('hex') : env.SESSION_SECRET;
-if (demo) {
-  store = memoryStore(['returning@example.com']);
-  gateway = demoPaystack('');
-  whatsapp = '/portal?demo_group=1';
-} else {
-  const credentials = env.GOOGLE_SERVICE_ACCOUNT_JSON ? JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON) : undefined;
-  if (env.GOOGLE_SHEETS_ENABLED === 'true') {
-    store = googleStore({
-      id: env.GOOGLE_SHEET_ID || '1eG1tkcNTyBDPnWlAn_Ihr3gv6r1HgQCbUprbYzynBIQ',
-      credentials, legacyGid: Number(env.GOOGLE_EXISTING_EMAILS_GID || 0),
-    });
-  }
-  if (store && (!secret || secret.length < 32)) throw new Error('Set SESSION_SECRET to a random secret of at least 32 characters.');
-  if (env.PAYSTACK_SECRET_KEY) {
-    if (!origin.startsWith('https:')) throw new Error('Paystack requires an HTTPS APP_ORIGIN for callbacks.');
-    gateway = paystack({ key: env.PAYSTACK_SECRET_KEY, webhookSecret: env.PAYSTACK_WEBHOOK_SECRET, origin });
-  }
-  if (env.WHATSAPP_GROUP_URL) {
-    const url = new URL(env.WHATSAPP_GROUP_URL);
-    if (url.origin !== 'https://chat.whatsapp.com' || !/^\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) {
-      throw new Error('WHATSAPP_GROUP_URL must be a https://chat.whatsapp.com/ invite link.');
-    }
-    whatsapp = url.href;
-  }
-  if (env.NODE_ENV === 'production' && !origin.startsWith('https:')) throw new Error('Set APP_ORIGIN to the public HTTPS address.');
-}
-
-const app = createApp({ store, gateway, secret, origin, whatsapp, demo, trustProxy: Number(env.TRUST_PROXY_HOPS || 0) });
+const app = configuredApp(env, { demo });
 app.listen(port, demo ? '127.0.0.1' : env.HOST || '0.0.0.0', () => {
-  console.log(`The Well${demo ? ' demo' : ''} is running at ${origin}`);
+  console.log(`The Well${demo ? ' demo' : ''} is running at ${appOrigin(env, { demo })}`);
 });

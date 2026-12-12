@@ -17,7 +17,14 @@ test('Sheets adapter creates separate tabs, reads the legacy email column, and w
           const path = parsed.pathname;
           if (path.endsWith(':batchUpdate')) {
             assert.equal(method, 'POST');
-            tabs.push(...body.requests.map(request => ({ properties: request.addSheet.properties })));
+            for (const request of body.requests) {
+              if (request.addSheet) tabs.push({ properties: request.addSheet.properties });
+              if (request.deleteSheet) {
+                const index = tabs.findIndex(tab => tab.properties.sheetId === request.deleteSheet.sheetId);
+                assert.notEqual(index, -1);
+                tabs.splice(index, 1);
+              }
+            }
             return { data: {} };
           }
           if (path.endsWith('/sheet-id')) {
