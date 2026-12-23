@@ -54,6 +54,12 @@
             <label id="registration-email">Email address<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></label>
             <label>WhatsApp number<input name="whatsapp" type="tel" autocomplete="tel" required maxlength="30" placeholder="+234 …"></label>
             <label>Are you an NGCC member?<select name="membership" required><option value="">Select an option</option><option>Yes (NGCC Eruwa)</option><option>Yes (NGCC Ibadan)</option><option>No</option></select></label>
+            <label>How many installments will you pay in?<select name="installmentCount" required>
+              <option value="">Select an option</option>
+              <option value="1">1 payment · ₦25,000</option>
+              <option value="2">2 installments · ₦12,500 each</option>
+              <option value="3">3 installments · ₦8,334 + ₦8,333 + ₦8,333</option>
+            </select></label>
             <button type="submit" class="button solid">Save registration <svg aria-hidden="true"><use href="/icons.svg#arrow"/></svg></button>
             <small>Use the same email address to return to your payment portal.</small>
           </form>
@@ -80,17 +86,9 @@
         <div id="payment-box" hidden>
           <h2>Retreat payment</h2>
           <p id="payment-copy"></p>
-          <form id="payment-form">
-            <fieldset id="payment-options">
-              <legend>Choose a payment option</legend>
-              <label class="pay-choice"><input type="radio" name="mode" value="full" checked><span><strong>Pay in full</strong><small>One payment of ₦25,000</small></span></label>
-              <label class="pay-choice"><input type="radio" name="mode" value="installments"><span><strong>Pay in three installments</strong><small id="installment-breakdown"></small></span></label>
-            </fieldset>
-            <button type="submit" class="button solid"><span id="pay-label">Continue to payment</span> <svg aria-hidden="true"><use href="/icons.svg#arrow"/></svg></button>
-          </form>
+          <div id="installment-buttons" class="installment-buttons"></div>
           <button type="button" class="quiet" id="check-payment" hidden>Check payment status</button>
         </div>
-        <div class="payment-history" id="history" hidden><h2>Payment confirmations</h2><ul id="payment-records"></ul></div>
       </section>
       <section id="demo-checkout" hidden>
         <h1>Demo checkout</h1>

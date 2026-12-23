@@ -3,7 +3,10 @@ import { sheetMutex } from './sheets-lock.js';
 
 const registrations = {
   title: 'Retreat 2027 - Registrations',
-  columns: ['email', 'name', 'sex', 'relationship', 'whatsapp', 'membership', 'registeredAt'],
+  columns: [
+    'email', 'name', 'sex', 'relationship', 'whatsapp', 'membership', 'registeredAt', 'installmentCount',
+    'installmentsPaid', 'amountPaid', 'balance', 'paymentStatus', 'lastPaymentAt',
+  ],
 };
 const payments = {
   title: 'Retreat 2027 - Payments',
@@ -30,7 +33,7 @@ export function googleStore({ id, credentials, legacyGid = 0, auth = new GoogleA
   const write = (a1, row) => request(`/values/${encodeURIComponent(a1)}?valueInputOption=RAW`, 'PUT', {
     values: [row],
   });
-  const metadata = () => request('?fields=sheets(properties(sheetId,title))');
+  const metadata = () => request('?fields=sheets(properties(sheetId,title,gridProperties(columnCount)))');
   const batch = requests => request(':batchUpdate', 'POST', { requests });
   const withLock = sheetMutex({ batch, metadata, values });
   const header = schema => `${sheetName(schema.title)}!A1:${lastColumn(schema)}1`;
@@ -40,26 +43,39 @@ export function googleStore({ id, credentials, legacyGid = 0, auth = new GoogleA
     const sheets = data.sheets.map(sheet => sheet.properties);
     const schemas = [registrations, payments];
     legacyTitle = sheets.find(sheet => sheet.sheetId === legacyGid && !schemas.some(schema => sheet.title === schema.title))?.title;
-    const missing = [], needsHeader = [];
+    const missing = [], needsHeader = [], narrow = [];
     for (const schema of schemas) {
-      if (!sheets.some(sheet => sheet.title === schema.title)) {
+      const existing = sheets.find(sheet => sheet.title === schema.title);
+      if (!existing) {
         missing.push(schema);
         needsHeader.push(schema);
         continue;
       }
-      const [current] = await values(header(schema));
+      if ((existing.gridProperties?.columnCount ?? schema.columns.length) < schema.columns.length) {
+        narrow.push({ sheetId: existing.sheetId, columnCount: schema.columns.length });
+      }
+      // Read the whole first row: a fixed A1 range can exceed an older, narrower tab.
+      const [current] = await values(`${sheetName(schema.title)}!1:1`);
       if (!current) needsHeader.push(schema);
-      else if (schema.columns.some((column, i) => normalized(current[i]) !== normalized(column))) {
-        throw new Error(`Unexpected columns in ${schema.title}`);
+      else {
+        const filled = current.filter(value => String(value ?? '').trim() !== '');
+        if (filled.some((column, i) => normalized(column) !== normalized(schema.columns[i]))) {
+          throw new Error(`Unexpected columns in ${schema.title}`);
+        }
+        if (filled.length < schema.columns.length) needsHeader.push(schema);
       }
     }
-    if (!needsHeader.length) return;
+    if (!needsHeader.length && !narrow.length) return;
     if (!locked) return withLock(() => setup(true));
-    if (missing.length) {
-      await batch(missing.map(({ title, columns }) => ({ addSheet: {
-          properties: { title, gridProperties: { rowCount: 5000, columnCount: columns.length, frozenRowCount: 1 } },
-      } })));
-    }
+    const changes = [
+      ...missing.map(({ title, columns }) => ({ addSheet: {
+        properties: { title, gridProperties: { rowCount: 5000, columnCount: columns.length, frozenRowCount: 1 } },
+      } })),
+      ...narrow.map(({ sheetId, columnCount }) => ({ updateSheetProperties: {
+        properties: { sheetId, gridProperties: { columnCount } }, fields: 'gridProperties.columnCount',
+      } })),
+    ];
+    if (changes.length) await batch(changes);
     for (const schema of needsHeader) await write(header(schema), schema.columns);
   }
 
@@ -103,6 +119,13 @@ export function googleStore({ id, credentials, legacyGid = 0, auth = new GoogleA
       if (existing) return existing;
       return save(registrations, record, data, 'email');
     },
+    async updateRegistration(email, fields) {
+      const data = await rows(registrations);
+      const existing = data.find(item => normalized(item.email) === email);
+      if (!existing) return null;
+      const { rowNumber, ...record } = existing;
+      return save(registrations, { ...record, ...fields }, data, 'email');
+    },
     async getPayments(email) {
       return (await rows(payments)).filter(item => item.email === email);
     },
@@ -121,6 +144,11 @@ export function memoryStore(legacy = []) {
     async registration(email) { return people.get(email) ?? null; },
     async eligible(email) { return people.has(email) || legacy.includes(email); },
     async saveRegistration(record) { if (!people.has(record.email)) people.set(record.email, record); return people.get(record.email); },
+    async updateRegistration(email, fields) {
+      if (!people.has(email)) return null;
+      people.set(email, { ...people.get(email), ...fields });
+      return people.get(email);
+    },
     async getPayments(email) { return [...ledger.values()].filter(item => item.email === email); },
     async getPayment(reference) { return ledger.get(reference) ?? null; },
     async savePayment(record) { ledger.set(record.reference, record); return record; },

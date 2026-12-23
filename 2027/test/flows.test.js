@@ -7,13 +7,13 @@ import { createApp } from '../server/app.js';
 import { appOrigin, configuredApp } from '../server/configured-app.js';
 import { demoPaystack, paystack } from '../server/paystack.js';
 import { memoryStore } from '../server/sheets.js';
-import { closesAt, fee, installments } from '../public/event.js';
+import { closesAt, fee, scheduleFor } from '../public/event.js';
 
 const group = 'https://chat.whatsapp.com/test-group';
 const key = 'sk_test_local_suite';
 const draft = {
   name: 'Test Attendee', sex: 'Female', relationship: 'No',
-  whatsapp: '+234 812 555 0111', membership: 'No',
+  whatsapp: '+234 812 555 0111', membership: 'No', installmentCount: '3',
 };
 const realtime = Date.parse('2026-12-12T12:00:00Z');
 
@@ -57,10 +57,13 @@ test('registers immediately and signs back in with just the email, without expos
   assert.equal((await api('registration', { ...draft, email: 'not-an-email' })).status, 400);
   await register(api, '  Test@Example.com  ');
   assert.equal((await stored.registration('test@example.com')).whatsapp, '+2348125550111');
+  assert.equal((await stored.registration('test@example.com')).installmentCount, '3');
   const state = await api('state');
   assert.equal(state.registered, true);
   assert.equal(state.email, 'test@example.com');
   assert.equal(state.balance, fee);
+  assert.equal(state.installmentCount, 3);
+  assert.deepEqual(state.schedule, scheduleFor(3));
   for (const field of ['person', 'name', 'sex', 'relationship', 'membership']) assert.equal(Object.hasOwn(state, field), false);
   assert.equal(state.whatsapp, null);
   assert.equal((await api('logout', {})).status, 200);
@@ -94,22 +97,21 @@ test('accepts a legacy sheet email without treating it as registered or paid', a
 test('preserves one outstanding charge, balances all three installments, and protects other attendees', async t => {
   const { client, stored } = await setup(t);
   const api = client(), other = client();
+  const schedule = scheduleFor(3);
   await register(api, 'one@example.com');
   await register(other, 'two@example.com');
-  assert.equal(installments.reduce((a, b) => a + b), fee);
+  assert.equal(schedule.reduce((a, b) => a + b), fee);
   let paid = 0;
-  for (const [index, amount] of installments.entries()) {
-    const [checkout, repeat] = await Promise.all([
-      api('checkout', { mode: 'installments', amountKobo: 1 }),
-      api('checkout', { mode: 'installments' }),
-    ]);
+  for (const [index, amount] of schedule.entries()) {
+    const [checkout, repeat] = await Promise.all([api('checkout', {}), api('checkout', {})]);
     assert.equal(checkout.status, 200);
     assert.equal(checkout.url, repeat.url);
-    assert.equal(checkout.url, (await api('checkout', { mode: 'full' })).url);
+    assert.equal(checkout.url, (await api('checkout', {})).url);
     const reference = new URL(checkout.url, 'http://localhost').searchParams.get('demo_checkout');
     let state = await api('state');
     assert.equal(state.whatsapp, null);
     assert.equal(state.pending, true);
+    assert.equal(state.confirmations[index].status, 'pending');
     assert.equal((await stored.getPayment(reference)).amountKobo, amount);
     assert.equal(JSON.stringify(state).includes(reference), false);
     assert.equal((await other('verify-payment', { reference, demoComplete: true })).status, 404);
@@ -120,11 +122,54 @@ test('preserves one outstanding charge, balances all three installments, and pro
     state = await api('state');
     assert.equal(state.paid, paid);
     assert.equal(state.balance, fee - paid);
-    assert.deepEqual(state.confirmations, installments.slice(0, index + 1));
+    assert.equal(state.confirmations.filter(item => item.status === 'paid').length, index + 1);
     assert.equal(state.whatsapp, index < 2 ? null : group);
   }
-  assert.equal((await api('checkout', { mode: 'full' })).refresh, true);
+  assert.equal((await api('checkout', {})).refresh, true);
 });
+
+test('uses the chosen installment plan for one or two payments', async t => {
+  const { client, stored } = await setup(t);
+  const once = client();
+  assert.equal((await once('registration', { ...draft, email: 'once@example.com', installmentCount: '1' })).status, 200);
+  let state = await once('state');
+  assert.equal(state.installmentCount, 1);
+  assert.deepEqual(state.schedule, [fee]);
+  assert.equal(state.confirmations.length, 1);
+  const full = await once('checkout', {});
+  assert.equal((await stored.getPayment(new URL(full.url, 'http://localhost').searchParams.get('demo_checkout'))).amountKobo, fee);
+  assert.equal((await once('verify-payment', {
+    reference: new URL(full.url, 'http://localhost').searchParams.get('demo_checkout'), demoComplete: true,
+  })).status, 'success');
+  assert.equal((await once('state')).whatsapp, group);
+
+  const twice = client();
+  const halves = scheduleFor(2);
+  assert.equal((await twice('registration', { ...draft, email: 'twice@example.com', installmentCount: '2' })).status, 200);
+  state = await twice('state');
+  assert.equal(state.installmentCount, 2);
+  assert.deepEqual(state.schedule, halves);
+  assert.equal(state.confirmations.length, 2);
+  assert.deepEqual(pick(await stored.registration('twice@example.com')), {
+    installmentsPaid: 0, amountPaid: 0, balance: 25000, paymentStatus: 'Not paid',
+  });
+  const rows = [];
+  for (const amount of halves) {
+    const checkout = await twice('checkout', {});
+    const reference = new URL(checkout.url, 'http://localhost').searchParams.get('demo_checkout');
+    assert.equal((await stored.getPayment(reference)).amountKobo, amount);
+    assert.equal((await twice('verify-payment', { reference, demoComplete: true })).status, 'success');
+    rows.push(pick(await stored.registration('twice@example.com')));
+  }
+  assert.deepEqual(rows, [
+    { installmentsPaid: 1, amountPaid: 12500, balance: 12500, paymentStatus: 'Part paid' },
+    { installmentsPaid: 2, amountPaid: 25000, balance: 0, paymentStatus: 'Fully paid' },
+  ]);
+  assert.ok((await stored.registration('twice@example.com')).lastPaymentAt);
+  assert.equal((await twice('state')).balance, 0);
+});
+
+const pick = ({ installmentsPaid, amountPaid, balance, paymentStatus }) => ({ installmentsPaid, amountPaid, balance, paymentStatus });
 
 test('closes new registrations at midnight WAT but preserves payments and returning access', async t => {
   let at = closesAt - 1000;
@@ -157,8 +202,8 @@ test('confirms a full payment via signed webhook, checks transaction details, an
   };
   const { client } = await setup(t, { gateway });
   const api = client();
-  await register(api, 'hook@example.com');
-  await api('checkout', { mode: 'full' });
+  assert.equal((await api('registration', { ...draft, email: 'hook@example.com', installmentCount: '1' })).status, 200);
+  await api('checkout', {});
   const event = { event: 'charge.success', data: { reference: lookup.reference } };
   const signature = createHmac('sha512', key).update(JSON.stringify(event)).digest('hex');
   assert.equal((await api('paystack/webhook', event)).status, 401);

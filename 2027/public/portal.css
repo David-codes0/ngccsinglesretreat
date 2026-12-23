@@ -45,17 +45,17 @@ progress{display:block;width:100%;height:8px;border:0;border-radius:10px;overflo
 progress::-webkit-progress-bar{background:#e4cfc5}
 progress::-webkit-progress-value{background:#934b54}
 progress::-moz-progress-bar{background:#934b54}
-.portal fieldset{margin:0;padding:0;border:0;display:grid;gap:8px}
-.portal legend{font-size:.82rem;font-weight:750;padding-bottom:7px}
-.portal label.pay-choice{display:flex;align-items:center;gap:11px;background:#fffcf8;padding:8px 11px;border:1px solid #cebbb1;border-radius:4px;cursor:pointer}
-.pay-choice:has(:checked){border-color:#934a55;background:#f8eeeb}
-.pay-choice input{accent-color:#934a55;margin:0}
-.pay-choice small{display:block;color:var(--muted);font-weight:500}
+.installment-buttons{display:grid;gap:10px;margin-top:14px}
+.installment-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fffcf8;border:1px solid #cebbb1;border-radius:4px;padding:11px 12px}
+.installment-row strong{display:block;font-size:.92rem}
+.installment-row small{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
+.installment-row .button{flex-shrink:0;padding:10px 14px}
+.installment-row[data-status=paid]{background:#f3ebe2;border-color:#d9c6b8}
+.installment-row[data-status=paid] .status-tag{color:#5f7a4d;font-size:.78rem;font-weight:750}
+.installment-row[data-status=upcoming] .status-tag{color:var(--muted);font-size:.78rem;font-weight:750}
+.installment-row[data-status=pending]{border-color:#934a55;background:#f8eeeb}
 #check-payment,.confirm-card .button,#finish-demo{margin-top:11px}
 .confirm-card{padding:17px 18px;border:1px solid #e4ceaa;background:#f5e8d4;border-radius:6px}
-.payment-history{margin-top:22px}
-.payment-history ul{margin:8px 0 0;padding-left:17px;font-size:.83rem;color:var(--muted)}
-.payment-history li{margin:2px 0;overflow-wrap:anywhere}
 .portal-support{border-top:1px solid #e0cfc3;margin-top:25px;padding-top:12px;font-size:.77rem;color:var(--muted)}
 .portal-support a{color:#803d47;text-decoration:underline}
 .portal-support span{margin-inline:2px}

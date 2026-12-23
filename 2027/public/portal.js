@@ -71,6 +71,57 @@ function mainPane() {
   if (!state.registrationOpen) toggle('[data-view=register]', false);
 }
 
+function installmentLabel(count) {
+  if (count === 1) return '1 payment of ₦25,000';
+  if (count === 2) return '2 installments';
+  return '3 installments';
+}
+
+function renderInstallments() {
+  const list = $('#installment-buttons');
+  list.replaceChildren(...state.confirmations.map(item => {
+    const row = document.createElement('div');
+    row.className = 'installment-row';
+    row.dataset.status = item.status;
+    const copy = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = state.installmentCount === 1 ? 'Full payment' : `Installment ${item.number} of ${state.installmentCount}`;
+    const amount = document.createElement('small');
+    amount.textContent = naira(item.amountKobo);
+    copy.append(title, amount);
+    row.append(copy);
+    if (item.status === 'paid') {
+      const tag = document.createElement('span');
+      tag.className = 'status-tag';
+      tag.textContent = 'Paid';
+      row.append(tag);
+    } else if (item.status === 'upcoming') {
+      const tag = document.createElement('span');
+      tag.className = 'status-tag';
+      tag.textContent = 'Next after current payment';
+      row.append(tag);
+    } else if (state.paymentEnabled) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button solid';
+      button.textContent = item.status === 'pending' ? `Resume ${naira(item.amountKobo)}` : `Pay ${naira(item.amountKobo)}`;
+      button.addEventListener('click', async () => {
+        fail();
+        note();
+        button.disabled = true;
+        try {
+          const result = await api('checkout', {});
+          if (result.url) location.assign(result.url);
+          else { await refresh(); note('Payment status updated.'); }
+        } catch (err) { fail(err.message); }
+        finally { button.disabled = false; }
+      });
+      row.append(button);
+    }
+    return row;
+  }));
+}
+
 function dashboard() {
   toggle('#dashboard', true);
   text('#account-email', state.email);
@@ -79,30 +130,23 @@ function dashboard() {
   const progress = $('#payment-progress');
   progress.max = fee;
   progress.value = state.paid;
-  const pending = state.pending;
   const fullyPaid = !state.balance;
   toggle('#confirmed', fullyPaid);
   toggle('#group-link', Boolean(state.whatsapp));
   if (state.whatsapp) $('#group-link').href = state.whatsapp;
   else $('#group-link').removeAttribute('href');
   toggle('#payment-box', !fullyPaid);
-  toggle('#payment-form', state.paymentEnabled);
-  toggle('#payment-options', !state.mode && !pending);
-  toggle('#check-payment', Boolean(pending && state.paymentEnabled));
-  text('#installment-breakdown', state.installments.map(naira).join(' + '));
-  const next = state.installments[state.installmentNumber - 1];
-  if (!state.paymentEnabled) text('#payment-copy', 'Your registration is saved. Online payment will be available once checkout is set up.');
-  else if (pending) text('#payment-copy', 'There’s an open payment. Resume checkout or check its status if you’ve already paid.');
-  else if (state.mode === 'installments') text('#payment-copy', `Installment ${state.installmentNumber} of 3 · ${naira(next)} due next.`);
-  else text('#payment-copy', state.testPayments ? 'Test checkout only. No real payments will be collected.' : 'Pay securely with Paystack. There is no extra processing charge for attendees.');
-  text('#pay-label', pending ? 'Resume checkout' : state.mode === 'installments' ? `Pay ${naira(next)}` : 'Continue to payment');
-  const { confirmations } = state;
-  toggle('#history', confirmations.length > 0);
-  $('#payment-records').replaceChildren(...confirmations.map(amount => {
-    const item = document.createElement('li');
-    item.textContent = naira(amount);
-    return item;
-  }));
+  toggle('#check-payment', Boolean(state.pending && state.paymentEnabled));
+  if (!state.paymentEnabled) {
+    text('#payment-copy', `Your registration is saved (${installmentLabel(state.installmentCount)}). Online payment will be available once checkout is set up.`);
+  } else if (state.pending) {
+    text('#payment-copy', 'There’s an open payment. Resume checkout below or check its status if you’ve already paid.');
+  } else if (state.installmentCount === 1) {
+    text('#payment-copy', state.testPayments ? 'Test checkout only. No real payments will be collected.' : 'Pay the full retreat fee securely with Paystack.');
+  } else {
+    text('#payment-copy', `You chose ${state.installmentCount} installments. Pay them in order using the buttons below.`);
+  }
+  renderInstallments();
 }
 
 async function refresh() {
@@ -161,11 +205,6 @@ async function logout() {
 }
 action('[data-logout]', 'click', logout);
 action('#onboarding-logout', 'click', logout);
-action('#payment-form', 'submit', async data => {
-  const result = await api('checkout', data);
-  if (result.url) location.assign(result.url);
-  else { await refresh(); note('Payment status updated.'); }
-});
 action('#check-payment', 'click', () => checkPayment());
 action('#finish-demo', 'click', () => checkPayment(demoCheckout, true));
 

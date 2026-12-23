@@ -1,7 +1,7 @@
 import express from 'express';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { closesAt, fee, installments } from '../public/event.js';
+import { closesAt, fee, scheduleFor } from '../public/event.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const minutes = 60_000;
@@ -13,24 +13,49 @@ const active = status => ['created', 'pending'].includes(status);
 const error = (status, message) => Object.assign(new Error(message), { status });
 const equality = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
+function planCount(value) {
+  const count = Number(value);
+  return Number.isInteger(count) && count >= 1 && count <= 3 ? count : null;
+}
+
 function dataFor(body, email, now) {
   const name = String(body.name ?? '').trim();
   const whatsapp = String(body.whatsapp ?? '').trim().replace(/[\s().-]/g, '');
   const { sex, relationship, membership } = body;
+  const installmentCount = planCount(body.installmentCount);
   if (name.length < 2 || name.length > 100) throw error(400, 'Enter your full name.');
   if (!/^\+?[0-9]{7,15}$/.test(whatsapp)) throw error(400, 'Enter a valid WhatsApp number, including the country code if needed.');
   if (!['Male', 'Female'].includes(sex) || !['Yes', 'No'].includes(relationship) ||
       !['Yes (NGCC Eruwa)', 'Yes (NGCC Ibadan)', 'No'].includes(membership)) {
     throw error(400, 'Choose an answer for each registration question.');
   }
-  return { email, name, sex, relationship, whatsapp, membership, registeredAt: new Date(now).toISOString() };
+  if (!installmentCount) throw error(400, 'Choose how many installments you will pay in.');
+  return {
+    email, name, sex, relationship, whatsapp, membership,
+    registeredAt: new Date(now).toISOString(), installmentCount: String(installmentCount),
+    ...progress([], installmentCount),
+  };
 }
 
-function totals(records) {
+// The organiser-facing summary on each registration row, in naira.
+function progress(records, installmentCount) {
+  const total = totals(records, installmentCount);
+  const lastPaymentAt = records.filter(record => record.status === 'success').map(record => record.paidAt).filter(Boolean).sort().at(-1) ?? '';
+  return {
+    installmentsPaid: total.count, amountPaid: total.paid / 100, balance: total.balance / 100,
+    paymentStatus: total.balance === 0 ? 'Fully paid' : total.count ? 'Part paid' : 'Not paid', lastPaymentAt,
+  };
+}
+
+function totals(records, installmentCount = 3) {
+  const schedule = scheduleFor(installmentCount) ?? scheduleFor(3);
   const success = records.filter(record => record.status === 'success');
   const paid = success.reduce((sum, record) => sum + Number(record.amountKobo), 0);
   const current = records.findLast(record => active(record.status));
-  return { paid, balance: Math.max(fee - paid, 0), current, mode: success[0]?.mode || current?.mode || null, count: success.length };
+  return {
+    paid, balance: Math.max(fee - paid, 0), current, count: success.length,
+    schedule, nextAmount: Math.min(schedule[success.length] ?? 0, Math.max(fee - paid, 0)),
+  };
 }
 
 export function createApp({ app = express(), store, gateway, secret, origin, whatsapp, demo = false, trustProxy = 0, clock = Date.now }) {
@@ -105,6 +130,12 @@ export function createApp({ app = express(), store, gateway, secret, origin, wha
         record = await store.savePayment({
           ...record, status, checkoutUrl: '', paidAt: details.paid_at ?? record.paidAt,
         });
+        const person = await store.registration(record.email);
+        if (person) {
+          await store.updateRegistration(record.email, progress(
+            await store.getPayments(record.email), planCount(person.installmentCount) ?? 3,
+          ));
+        }
       }
     } else if (active(record.status) && status === 'failed') {
       record = await store.savePayment({ ...record, status, checkoutUrl: '' });
@@ -140,14 +171,22 @@ export function createApp({ app = express(), store, gateway, secret, origin, wha
     const email = session(req);
     const shared = { available, demo, closesAt, registrationOpen: clock() < closesAt };
     if (!email || !store) return res.json(shared);
-    if (!await store.registration(email)) return res.json({ ...shared, email });
+    const person = await store.registration(email);
+    if (!person) return res.json({ ...shared, email });
+    const installmentCount = planCount(person.installmentCount) ?? 3;
     const records = await store.getPayments(email);
-    const total = totals(records);
+    const total = totals(records, installmentCount);
     // An email lookup is not proof of ownership. Return only the information needed to pay.
     res.json({
-      ...shared, email, registered: true,
-      confirmations: records.filter(record => record.status === 'success').map(record => Number(record.amountKobo)),
-      paid: total.paid, balance: total.balance, mode: total.mode, installments, installmentNumber: total.count + 1,
+      ...shared, email, registered: true, installmentCount,
+      schedule: total.schedule, confirmations: total.schedule.map((_, index) => {
+        const paid = records.filter(record => record.status === 'success')[index];
+        return {
+          number: index + 1, amountKobo: total.schedule[index],
+          status: paid ? 'paid' : index === total.count ? (total.current ? 'pending' : 'due') : 'upcoming',
+        };
+      }),
+      paid: total.paid, balance: total.balance, nextAmount: total.nextAmount,
       pending: Boolean(total.current), paymentEnabled, testPayments: gateway?.test === true,
       whatsapp: total.balance === 0 && paymentEnabled ? whatsapp : null,
     });
@@ -185,10 +224,11 @@ export function createApp({ app = express(), store, gateway, secret, origin, wha
     const email = auth(req);
     limit(`checkout:${email}`, 10, 5 * minutes);
     if (!paymentEnabled) throw error(503, 'Online payment isn’t available yet.');
-    const mode = req.body?.mode;
     const result = await mutate(async () => {
-      if (!await store.registration(email)) throw error(409, 'Complete your registration before paying.');
-      const total = totals(await store.getPayments(email));
+      const person = await store.registration(email);
+      if (!person) throw error(409, 'Complete your registration before paying.');
+      const installmentCount = planCount(person.installmentCount) ?? 3;
+      const total = totals(await store.getPayments(email), installmentCount);
       let record = total.current;
       if (record) {
         const checked = await reconcile(record);
@@ -201,13 +241,12 @@ export function createApp({ app = express(), store, gateway, secret, origin, wha
         if (record.checkoutUrl) return { url: record.checkoutUrl };
         if (checked.provider) throw error(409, 'Your last payment is still processing. Check again in a few minutes.');
       } else {
-        if (!total.balance) return { refresh: true };
-        const choice = total.mode || mode;
-        if (!['full', 'installments'].includes(choice)) throw error(400, 'Choose how you would like to pay.');
-        const amountKobo = choice === 'installments' ? Math.min(installments[total.count], total.balance) : total.balance;
+        if (!total.balance || !total.nextAmount) return { refresh: true };
         record = await store.savePayment({
-          reference: `well2027-${randomBytes(16).toString('hex')}`, email, mode: choice, amountKobo,
-          status: 'created', checkoutUrl: '', createdAt: new Date(clock()).toISOString(), paidAt: '',
+          reference: `well2027-${randomBytes(16).toString('hex')}`, email,
+          mode: installmentCount === 1 ? 'full' : `installments:${installmentCount}`,
+          amountKobo: total.nextAmount, status: 'created', checkoutUrl: '',
+          createdAt: new Date(clock()).toISOString(), paidAt: '',
         });
       }
       const url = await gateway.open({ ...record, amountKobo: Number(record.amountKobo) });
