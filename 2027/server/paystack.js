@@ -16,7 +16,7 @@ export function paystack({ key, webhookSecret, origin }) {
     return body.data;
   }
   return {
-    test: key.startsWith('sk_test_'),
+    test: /^[sr]k_test_/.test(key),
     async open(record) {
       const { authorization_url } = await request('initialize', {
         method: 'POST',
