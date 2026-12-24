@@ -7,7 +7,7 @@ import { createApp } from '../server/app.js';
 import { appOrigin, configuredApp } from '../server/configured-app.js';
 import { demoPaystack, paystack } from '../server/paystack.js';
 import { memoryStore } from '../server/sheets.js';
-import { closesAt, fee, scheduleFor } from '../public/event.js';
+import { closesAt, fee, processingFee, scheduleFor } from '../public/event.js';
 
 const group = 'https://chat.whatsapp.com/test-group';
 const key = 'sk_test_local_suite';
@@ -142,6 +142,8 @@ test('uses the chosen installment plan for one or two payments', async t => {
     reference: new URL(full.url, 'http://localhost').searchParams.get('demo_checkout'), demoComplete: true,
   })).status, 'success');
   assert.equal((await once('state')).whatsapp, group);
+  assert.equal(processingFee(fee), 48_300);
+  assert.equal(processingFee(833_400), 22_900);
 
   const twice = client();
   const halves = scheduleFor(2);
@@ -210,9 +212,11 @@ test('confirms a full payment via signed webhook, checks transaction details, an
   assert.equal((await api('paystack/webhook', event, { 'x-paystack-signature': signature })).status, 503);
   assert.equal((await api('state')).whatsapp, null);
   lookup.amount = fee;
+  assert.equal((await api('paystack/webhook', event, { 'x-paystack-signature': signature })).status, 503);
+  lookup.amount = fee + processingFee(fee);
   assert.equal((await api('paystack/webhook', event, { 'x-paystack-signature': signature })).status, 200);
   assert.equal((await api('paystack/webhook', event, { 'x-paystack-signature': signature })).status, 200);
-  assert.equal(verifyCount, 2);
+  assert.equal(verifyCount, 3);
   assert.equal((await api('state')).whatsapp, group);
 });
 

@@ -87,7 +87,10 @@ function renderInstallments() {
     const title = document.createElement('strong');
     title.textContent = state.installmentCount === 1 ? 'Full payment' : `Installment ${item.number} of ${state.installmentCount}`;
     const amount = document.createElement('small');
-    amount.textContent = naira(item.amountKobo);
+    const due = item.amountKobo + (item.feeKobo ?? 0);
+    amount.textContent = item.status === 'paid' || !item.feeKobo
+      ? naira(item.amountKobo)
+      : `${naira(item.amountKobo)} + ${naira(item.feeKobo)} Paystack fee`;
     copy.append(title, amount);
     row.append(copy);
     if (item.status === 'paid') {
@@ -104,7 +107,7 @@ function renderInstallments() {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'button solid';
-      button.textContent = item.status === 'pending' ? `Resume ${naira(item.amountKobo)}` : `Pay ${naira(item.amountKobo)}`;
+      button.textContent = item.status === 'pending' ? `Resume ${naira(due)}` : `Pay ${naira(due)}`;
       button.addEventListener('click', async () => {
         fail();
         note();

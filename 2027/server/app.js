@@ -1,7 +1,7 @@
 import express from 'express';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { closesAt, fee, scheduleFor } from '../public/event.js';
+import { closesAt, fee, processingFee, scheduleFor } from '../public/event.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const minutes = 60_000;
@@ -46,6 +46,9 @@ function progress(records, installmentCount) {
     paymentStatus: total.balance === 0 ? 'Fully paid' : total.count ? 'Part paid' : 'Not paid', lastPaymentAt,
   };
 }
+
+// amountKobo counts toward the retreat fee; feeKobo is the Paystack charge the attendee pays on top.
+const charged = record => Number(record.amountKobo) + Number(record.feeKobo || 0);
 
 function totals(records, installmentCount = 3) {
   const schedule = scheduleFor(installmentCount) ?? scheduleFor(3);
@@ -122,7 +125,7 @@ export function createApp({ app = express(), store, gateway, secret, origin, wha
     if (!details) return { record, provider: null };
     const { status, reference, amount, currency } = details;
     if (status === 'success' || status === 'reversed') {
-      if (reference !== record.reference || amount !== Number(record.amountKobo) || currency !== 'NGN' ||
+      if (reference !== record.reference || amount !== charged(record) || currency !== 'NGN' ||
           emailAddress(details.customer?.email) !== record.email) {
         throw new Error('Verified transaction does not match the stored payment');
       }
@@ -183,6 +186,7 @@ export function createApp({ app = express(), store, gateway, secret, origin, wha
         const paid = records.filter(record => record.status === 'success')[index];
         return {
           number: index + 1, amountKobo: total.schedule[index],
+          feeKobo: index === total.count && total.current ? Number(total.current.feeKobo || 0) : processingFee(total.schedule[index]),
           status: paid ? 'paid' : index === total.count ? (total.current ? 'pending' : 'due') : 'upcoming',
         };
       }),
@@ -246,10 +250,10 @@ export function createApp({ app = express(), store, gateway, secret, origin, wha
           reference: `well2027-${randomBytes(16).toString('hex')}`, email,
           mode: installmentCount === 1 ? 'full' : `installments:${installmentCount}`,
           amountKobo: total.nextAmount, status: 'created', checkoutUrl: '',
-          createdAt: new Date(clock()).toISOString(), paidAt: '',
+          createdAt: new Date(clock()).toISOString(), paidAt: '', feeKobo: processingFee(total.nextAmount),
         });
       }
-      const url = await gateway.open({ ...record, amountKobo: Number(record.amountKobo) });
+      const url = await gateway.open({ ...record, amountKobo: charged(record) });
       await store.savePayment({ ...record, checkoutUrl: url, status: 'pending' });
       return { url };
     });

@@ -10,7 +10,7 @@ const registrations = {
 };
 const payments = {
   title: 'Retreat 2027 - Payments',
-  columns: ['reference', 'email', 'mode', 'amountKobo', 'status', 'checkoutUrl', 'createdAt', 'paidAt'],
+  columns: ['reference', 'email', 'mode', 'amountKobo', 'status', 'checkoutUrl', 'createdAt', 'paidAt', 'feeKobo'],
 };
 const sheetName = title => `'${title.replaceAll("'", "''")}'`;
 const lastColumn = schema => String.fromCharCode(64 + schema.columns.length);

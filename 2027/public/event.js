@@ -10,6 +10,13 @@ export const schedules = Object.freeze({
   3: installments,
 });
 export const scheduleFor = count => schedules[Number(count)] ?? null;
+// Attendees pay Paystack's local fee on top: 1.5% + ₦100 (₦100 waived under ₦2,500), capped at ₦2,000.
+// The fee is grossed up and rounded up to the naira so the church still receives the full installment.
+export const processingFee = amount => {
+  let total = Math.ceil(amount / 0.985);
+  if (total >= 250_000) total = Math.ceil((amount + 10_000) / 0.985);
+  return Math.min(Math.ceil((total - amount) / 100) * 100, 200_000);
+};
 export const naira = amount => new Intl.NumberFormat('en-NG', {
   style: 'currency', currency: 'NGN', maximumFractionDigits: 0,
 }).format(amount / 100);

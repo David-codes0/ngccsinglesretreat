@@ -78,10 +78,10 @@ test('Sheets adapter creates separate tabs, reads the legacy email column, and w
   assert.equal(await store.updateRegistration('missing@example.com', { balance: 0 }), null);
   assert.deepEqual(writes, [
     "'Retreat 2027 - Registrations'!A1:M1",
-    "'Retreat 2027 - Payments'!A1:H1",
+    "'Retreat 2027 - Payments'!A1:I1",
     "'Retreat 2027 - Registrations'!A2:M2",
-    "'Retreat 2027 - Payments'!A2:H2",
-    "'Retreat 2027 - Payments'!A2:H2",
+    "'Retreat 2027 - Payments'!A2:I2",
+    "'Retreat 2027 - Payments'!A2:I2",
     "'Retreat 2027 - Registrations'!A2:M2",
   ]);
 });
@@ -101,7 +101,8 @@ test('Sheets adapter widens an older registrations tab and extends its header in
   const store = googleStore({ id: 'sheet-id', auth: fakeSheets(tabs, data, writes) });
   await store.registration('nobody@example.com');
   assert.equal(tabs[1].properties.gridProperties.columnCount, 13);
-  assert.equal(tabs[2].properties.gridProperties.columnCount, 8);
-  assert.deepEqual(writes, ["'Retreat 2027 - Registrations'!A1:M1"]);
+  assert.equal(tabs[2].properties.gridProperties.columnCount, 9);
+  assert.deepEqual(writes, ["'Retreat 2027 - Registrations'!A1:M1", "'Retreat 2027 - Payments'!A1:I1"]);
+  assert.equal(data.get(writes[1])[0].at(-1), 'feeKobo');
   assert.deepEqual(data.get(writes[0])[0].slice(7), ['installmentCount', 'installmentsPaid', 'amountPaid', 'balance', 'paymentStatus', 'lastPaymentAt']);
 });
