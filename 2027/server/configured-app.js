@@ -12,6 +12,17 @@ export function appOrigin(env, { demo = false, port = Number(env.PORT || 3000) }
   return new URL(env.APP_ORIGIN || (deploymentHost ? `https://${deploymentHost}` : local)).origin;
 }
 
+// A bad invite link must not take the site down: paid attendees are told the link will be shared instead.
+export function groupLink(value) {
+  const raw = String(value).trim().replace(/^["']|["']$/g, '');
+  try {
+    const url = new URL(raw);
+    if (url.origin === 'https://chat.whatsapp.com' && /^\/(invite\/)?[A-Za-z0-9_-]+\/?$/.test(url.pathname)) return url.href;
+  } catch {}
+  console.error('Ignoring WHATSAPP_GROUP_URL: it must be a https://chat.whatsapp.com/ invite link.');
+  return undefined;
+}
+
 export function configuredApp(env, { demo = false, app } = {}) {
   if (demo && env.NODE_ENV === 'production') throw new Error('Demo mode is local only.');
   const origin = appOrigin(env, { demo });
@@ -34,13 +45,7 @@ export function configuredApp(env, { demo = false, app } = {}) {
       if (!origin.startsWith('https:')) throw new Error('Paystack requires an HTTPS APP_ORIGIN for callbacks.');
       gateway = paystack({ key: env.PAYSTACK_SECRET_KEY, webhookSecret: env.PAYSTACK_WEBHOOK_SECRET, origin });
     }
-    if (env.WHATSAPP_GROUP_URL) {
-      const url = new URL(env.WHATSAPP_GROUP_URL);
-      if (url.origin !== 'https://chat.whatsapp.com' || !/^\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) {
-        throw new Error('WHATSAPP_GROUP_URL must be a https://chat.whatsapp.com/ invite link.');
-      }
-      whatsapp = url.href;
-    }
+    if (env.WHATSAPP_GROUP_URL) whatsapp = groupLink(env.WHATSAPP_GROUP_URL);
     if (env.NODE_ENV === 'production' && !origin.startsWith('https:')) throw new Error('Set APP_ORIGIN to the public HTTPS address.');
   }
   return createApp({ app, store, gateway, secret, origin, whatsapp, demo, trustProxy: Number(env.TRUST_PROXY_HOPS || (env.VERCEL ? 1 : 0)) });
