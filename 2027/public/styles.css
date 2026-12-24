@@ -92,7 +92,7 @@ svg{width:24px;height:24px;flex-shrink:0;vertical-align:middle}
 .host h3{font-size:clamp(1.7rem,2.6vw,2.2rem)}
 .host-role{margin:8px 0 10px}
 .host p:last-child{color:var(--muted);font-size:.93rem;line-height:1.75}
-.gallery-section{background:var(--paper)}
+.gallery-section{background:var(--paper);color:var(--ink)}
 .gallery-heading{display:flex;gap:20px;align-items:end;justify-content:space-between;margin-bottom:30px}
 .gallery-heading p{margin-top:14px}
 .carousel-controls{display:flex;gap:8px;padding-bottom:3px}
