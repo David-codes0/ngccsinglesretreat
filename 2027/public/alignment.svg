@@ -1,26 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 690" fill="none">
   <defs>
     <radialGradient id="sky">
-      <stop stop-color="#b35c43" stop-opacity=".85"/>
-      <stop offset=".46" stop-color="#7d3435" stop-opacity=".7"/>
-      <stop offset="1" stop-color="#371723" stop-opacity="0"/>
+      <stop stop-color="#886411" stop-opacity=".85"/>
+      <stop offset=".46" stop-color="#62480c" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#131210" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="gold" x1="385" x2="385" y1="55" y2="630" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#f8d59b" stop-opacity=".88"/>
-      <stop offset=".66" stop-color="#cf8b64" stop-opacity=".65"/>
-      <stop offset="1" stop-color="#b36952" stop-opacity=".16"/>
+      <stop stop-color="#e4bc58" stop-opacity=".88"/>
+      <stop offset=".66" stop-color="#d8a523" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#906a12" stop-opacity=".16"/>
     </linearGradient>
     <linearGradient id="sun" x1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
-      <stop stop-color="#ffdea2"/><stop offset="1" stop-color="#dd774d"/>
+      <stop stop-color="#dfd6c2"/><stop offset="1" stop-color="#a47914"/>
     </linearGradient>
     <radialGradient id="halo">
-      <stop stop-color="#ffcb8b" stop-opacity=".78"/><stop offset="1" stop-color="#ed996c" stop-opacity="0"/>
+      <stop stop-color="#e4bc58" stop-opacity=".78"/><stop offset="1" stop-color="#dfb13c" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="land" x1="380" x2="380" y1="380" y2="685" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#cb8263" stop-opacity=".68"/><stop offset="1" stop-color="#bd725b" stop-opacity="0"/>
+      <stop stop-color="#a77b15" stop-opacity=".68"/><stop offset="1" stop-color="#9b7213" stop-opacity="0"/>
     </linearGradient>
     <pattern id="stars" width="93" height="97" patternUnits="userSpaceOnUse">
-      <path d="M13 21h1m33 45h1m31-44h1m4 61h1m-56 4h1m21-80h1" stroke="#fddda9" stroke-linecap="round"/>
+      <path d="M13 21h1m33 45h1m31-44h1m4 61h1m-56 4h1m21-80h1" stroke="#e1d9c5" stroke-linecap="round"/>
     </pattern>
     <path id="arch" d="M175 530V294c0-133 87-199 205-235 118 36 205 102 205 235v236"/>
     <path id="star" d="M0-12C0-4 4 0 12 0 4 0 0 4 0 12 0 4-4 0-12 0-4 0 0-4 0-12Z"/>
@@ -39,16 +39,16 @@
   </g>
   <g clip-path="url(#window)">
     <circle cx="380" cy="326" r="152" fill="url(#halo)"/>
-    <g stroke="#ffd99d">
+    <g stroke="#ded4be">
       <circle cx="380" cy="326" r="101" opacity=".24"/>
       <circle cx="380" cy="326" r="89" opacity=".40" stroke-dasharray="1 5"/>
       <circle cx="380" cy="326" r="75" opacity=".6"/>
       <circle cx="380" cy="326" r="65" opacity=".78"/>
     </g>
     <circle cx="380" cy="326" r="53" fill="url(#sun)"/>
-    <path d="M235 396c40-8 76-35 106-19 20 11 31 16 49 12 40-9 68-43 129-26v71H235Z" fill="#723341"/>
-    <path d="M230 411c57-49 90 1 152-10 42-8 74-43 142-18v51H230Z" fill="#502235"/>
-    <path d="M232 421c67-34 91 17 155-8 52-20 87-26 135-13v37H232Z" fill="#381925"/>
+    <path d="M235 396c40-8 76-35 106-19 20 11 31 16 49 12 40-9 68-43 129-26v71H235Z" fill="#5b430b"/>
+    <path d="M230 411c57-49 90 1 152-10 42-8 74-43 142-18v51H230Z" fill="#1b1a18"/>
+    <path d="M232 421c67-34 91 17 155-8 52-20 87-26 135-13v37H232Z" fill="#131311"/>
   </g>
   <g stroke="url(#land)" stroke-width="1">
     <path d="M9 435c91 13 145-38 221-33 79 5 88 43 152 33 55-8 82-35 146-32 73 4 133 53 224 32"/>
@@ -62,7 +62,7 @@
     <path d="M51 640c76-22 136-24 203-19 68 5 111-2 170-26 54-22 86-6 147 12 37 11 86 14 130 11"/>
     <path d="M75 662c78-19 132-16 191-13 61 3 109-10 160-30 55-20 94-3 148 11 43 11 76 12 105 13"/>
   </g>
-  <g fill="#f3c58f">
+  <g fill="#e4bc58">
     <use href="#star" transform="translate(380 58) scale(1.2)"/>
     <use href="#star" transform="translate(380 160) scale(.75)"/>
     <use href="#star" transform="translate(129 290) scale(.8)"/>
