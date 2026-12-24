@@ -133,6 +133,9 @@ function dashboard() {
   const fullyPaid = !state.balance;
   toggle('#confirmed', fullyPaid);
   toggle('#group-link', Boolean(state.whatsapp));
+  text('#confirmed-copy', state.whatsapp
+    ? 'Your full payment is confirmed. Join the retreat WhatsApp group for updates.'
+    : 'Your full payment is confirmed. The organisers will share the retreat WhatsApp group link with you.');
   if (state.whatsapp) $('#group-link').href = state.whatsapp;
   else $('#group-link').removeAttribute('href');
   toggle('#payment-box', !fullyPaid);

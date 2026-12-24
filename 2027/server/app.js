@@ -62,7 +62,7 @@ export function createApp({ app = express(), store, gateway, secret, origin, wha
   const cookie = 'well_session';
   const limits = new Map();
   const available = Boolean(store && secret);
-  const paymentEnabled = Boolean(gateway && whatsapp);
+  const paymentEnabled = Boolean(gateway);
   // The live store coordinates writers across instances. Keep the same
   // read/modify/write ordering in the local, in-memory preview.
   let queue = Promise.resolve();
@@ -188,7 +188,7 @@ export function createApp({ app = express(), store, gateway, secret, origin, wha
       }),
       paid: total.paid, balance: total.balance, nextAmount: total.nextAmount,
       pending: Boolean(total.current), paymentEnabled, testPayments: gateway?.test === true,
-      whatsapp: total.balance === 0 && paymentEnabled ? whatsapp : null,
+      whatsapp: total.balance === 0 ? whatsapp ?? null : null,
     });
   });
 
