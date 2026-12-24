@@ -81,6 +81,17 @@ svg{width:24px;height:24px;flex-shrink:0;vertical-align:middle}
 .values article>span{color:var(--rose);font-size:.72rem;font-weight:750;letter-spacing:.1em}
 .values h3{font-size:clamp(1.7rem,2.7vw,2.35rem);margin-block:13px 8px}
 .values p,.gallery-heading p{color:var(--muted);font-size:.94rem}
+.hosts-section{background:#f7efe6;color:var(--ink);border-top:1px solid var(--line)}
+.hosts-layout{display:grid;grid-template-columns:.8fr 1fr;gap:clamp(35px,7vw,105px);align-items:center}
+.hosts-portrait img{width:100%;height:auto;aspect-ratio:.78;object-fit:cover;object-position:center 20%;display:block;border-radius:4px;background:#d8bab0}
+.hosts-portrait figcaption,.host-role{font-size:.64rem;letter-spacing:.16em;font-weight:730;color:var(--rose)}
+.hosts-portrait figcaption{margin-top:11px}
+.host-list{margin-top:38px;border-top:1px solid var(--line)}
+.host{display:grid;grid-template-columns:104px 1fr;gap:24px;align-items:start;padding:26px 0;border-bottom:1px solid var(--line)}
+.host img{width:104px;height:128px;object-fit:cover;border-radius:3px;background:#d8bab0}
+.host h3{font-size:clamp(1.7rem,2.6vw,2.2rem)}
+.host-role{margin:8px 0 10px}
+.host p:last-child{color:var(--muted);font-size:.93rem;line-height:1.75}
 .gallery-section{background:var(--paper)}
 .gallery-heading{display:flex;gap:20px;align-items:end;justify-content:space-between;margin-bottom:30px}
 .gallery-heading p{margin-top:14px}
@@ -159,6 +170,11 @@ svg{width:24px;height:24px;flex-shrink:0;vertical-align:middle}
   .values article+article{border-top:1px solid var(--line)}
   .values article:last-child{border-top:1px solid var(--line)}
   .values h3{margin-top:7px}
+  .hosts-layout{grid-template-columns:1fr;gap:30px}
+  .hosts-portrait img{aspect-ratio:.9}
+  .host-list{margin-top:24px}
+  .host{grid-template-columns:78px 1fr;gap:16px;padding:20px 0}
+  .host img{width:78px;height:96px}
   .gallery-heading{align-items:start;flex-direction:column;gap:13px;margin-bottom:18px}
   .gallery-track{grid-auto-columns:80%;gap:12px}
   .footer-layout{grid-template-columns:1fr;gap:24px;padding-block:34px}
