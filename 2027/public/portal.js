@@ -136,9 +136,15 @@ function dashboard() {
   const fullyPaid = !state.balance;
   toggle('#confirmed', fullyPaid);
   toggle('#group-link', Boolean(state.whatsapp));
-  text('#confirmed-copy', state.whatsapp
-    ? 'Your full payment is confirmed. Join the retreat WhatsApp group for updates.'
-    : 'Your full payment is confirmed. The organisers will share the retreat WhatsApp group link with you.');
+  const directChat = Boolean(state.whatsapp?.startsWith('https://wa.me/'));
+  text('#confirmed-copy', !state.whatsapp
+    ? 'Your full payment is confirmed. The organisers will share the retreat WhatsApp group link with you.'
+    : directChat
+      ? 'Your full payment is confirmed. Message the organisers on WhatsApp to be added to the retreat group.'
+      : 'Your full payment is confirmed. Join the retreat WhatsApp group for updates.');
+  if (state.whatsapp && !state.demo) {
+    $('#group-link').firstChild.textContent = directChat ? 'Message us on WhatsApp ' : 'Join the WhatsApp group ';
+  }
   if (state.whatsapp) $('#group-link').href = state.whatsapp;
   else $('#group-link').removeAttribute('href');
   toggle('#payment-box', !fullyPaid);

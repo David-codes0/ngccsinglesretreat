@@ -12,14 +12,20 @@ export function appOrigin(env, { demo = false, port = Number(env.PORT || 3000) }
   return new URL(env.APP_ORIGIN || (deploymentHost ? `https://${deploymentHost}` : local)).origin;
 }
 
-// A bad invite link must not take the site down: paid attendees are told the link will be shared instead.
+// Accepts a group invite (chat.whatsapp.com) or a direct chat link (wa.me).
+// A bad link must not take the site down: paid attendees are told the link will be shared instead.
 export function groupLink(value) {
   const raw = String(value).trim().replace(/^["']|["']$/g, '');
   try {
-    const url = new URL(raw);
-    if (url.origin === 'https://chat.whatsapp.com' && /^\/(invite\/)?[A-Za-z0-9_-]+\/?$/.test(url.pathname)) return url.href;
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    url.protocol = 'https:';
+    const host = url.hostname.replace(/^www\./, '');
+    if (host === 'chat.whatsapp.com' && /^\/(invite\/)?[A-Za-z0-9_-]+\/?$/.test(url.pathname)) return url.href;
+    if (host === 'wa.me' && /^\/(\+?\d{7,15}|message\/[A-Za-z0-9_-]+)\/?$/.test(url.pathname)) {
+      return `https://wa.me${url.pathname.replace('/+', '/')}${url.search}`;
+    }
   } catch {}
-  console.error('Ignoring WHATSAPP_GROUP_URL: it must be a https://chat.whatsapp.com/ invite link.');
+  console.error('Ignoring WHATSAPP_GROUP_URL: use a https://chat.whatsapp.com/ invite or a https://wa.me/ link.');
   return undefined;
 }
 
